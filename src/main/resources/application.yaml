@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: idempotency
+
+  datasource:
+    url: jdbc:postgresql://localhost:5433/payments
+    username: demo
+    password: demo
+  sql:
+    init:
+      mode: always
+
+#logging:
+#  level:
+#    org.springframework.jdbc.datasource.init: DEBUG

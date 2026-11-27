@@ -1,0 +1,10 @@
+services:
+  postgres:
+    image: postgres:18
+    container_name: idempotency-postgres
+    environment:
+      POSTGRES_DB: payments
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+    ports:
+      - "5433:5432"
