@@ -17,7 +17,6 @@ public class PaymentController {
         this.paymentService = paymentService;
     }
 
-
     /**
      * BEFORE: the naive check-then-act version, for the race-condition demo.
      */
@@ -26,6 +25,13 @@ public class PaymentController {
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             @RequestBody PaymentRequest request) {
         return ResponseEntity.ok(paymentService.processPaymentNaive(idempotencyKey, request));
+    }
+
+    @PostMapping("/payments")
+    public ResponseEntity<PaymentResponse> createPayment(
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @RequestBody PaymentRequest request) {
+        return ResponseEntity.ok(paymentService.processPayment(idempotencyKey, request));
     }
 }
 

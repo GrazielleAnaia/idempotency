@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
+import static org.springframework.web.servlet.function.RequestPredicates.param;
+
 
 @Service
 public class PaymentService {
@@ -71,5 +73,53 @@ public class PaymentService {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted during demo pause", e);
         }
+    }
+
+    @Transactional
+    public PaymentResponse processPayment(String idempotencyKey, PaymentRequest request) {
+
+        int claimed = jdbcClient.sql("""
+                INSERT INTO idempotency_keys (key) VALUES (:key)
+                ON CONFLICT (key) DO NOTHING
+                """)
+                .param("key", idempotencyKey)
+                .update();
+        log.info("CLAIM key={} claimed={}", idempotencyKey, claimed);
+
+        if (claimed == 0) {
+            return getCachedResponse(idempotencyKey);
+        }
+
+        pauseForDemo();
+
+        Long paymentId = jdbcClient.sql("""
+                INSERT INTO payments (user_id, amount)
+                VALUES (:userId, :amount)
+                RETURNING id
+                """)
+                .param("userId", request.userId())
+                .param("amount", request.amount())
+                .query(Long.class)
+                .single();
+        log.info("CHARGE key={} payment id={}", idempotencyKey, paymentId);
+
+        PaymentResponse response = new PaymentResponse(paymentId, "CHARGED", request.amount());
+
+        jdbcClient.sql("UPDATE idempotency_keys SET response_body = :body WHERE key = :key")
+                .param("body", jsonMapper.writeValueAsString(response))
+                .param("key", idempotencyKey)
+                .update();
+
+        return response;
+    }
+
+    private PaymentResponse getCachedResponse(String idempotencyKey) {
+        String body = jdbcClient.sql("""
+                        SELECT response_body FROM idempotency_keys WHERE key = :key
+                        """)
+                .param("key", idempotencyKey)
+                .query(String.class)
+                .single();
+        return jsonMapper.readValue(body, PaymentResponse.class);
     }
 }
